@@ -1,0 +1,61 @@
+name: Zbuduj APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SHERPA_VER: "2.0.4"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Pobierz sherpa-onnx (.aar)
+        run: |
+          mkdir -p app/libs
+          if ! curl -fL -o app/libs/sherpa-onnx.aar \
+               "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VER}/sherpa-onnx-${SHERPA_VER}.aar"; then
+            echo "Brak gotowego .aar – buduję go z gotowych bibliotek .so"
+            rm -f app/libs/sherpa-onnx.aar
+            git clone --depth 1 --branch "v${SHERPA_VER}" https://github.com/k2-fsa/sherpa-onnx /tmp/so
+            cd /tmp/so
+            curl -fL -O "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VER}/sherpa-onnx-v${SHERPA_VER}-android.tar.bz2"
+            tar xjf "sherpa-onnx-v${SHERPA_VER}-android.tar.bz2"
+            for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+              mkdir -p android/SherpaOnnxAar/sherpa_onnx/src/main/jniLibs/$abi
+              cp -v jniLibs/$abi/* android/SherpaOnnxAar/sherpa_onnx/src/main/jniLibs/$abi/ || true
+            done
+            cd android/SherpaOnnxAar
+            chmod +x gradlew
+            ./gradlew :sherpa_onnx:assembleRelease --no-daemon
+            cp sherpa_onnx/build/outputs/aar/sherpa_onnx-release.aar "$GITHUB_WORKSPACE/app/libs/sherpa-onnx.aar"
+          fi
+          ls -lh "$GITHUB_WORKSPACE/app/libs"
+
+      - name: Zbuduj
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk TlumaczNaZywo.apk
+
+      - name: Opublikuj APK (zakładka Releases)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Tłumacz na żywo – build ${{ github.run_number }}
+          make_latest: true
+          files: TlumaczNaZywo.apk
