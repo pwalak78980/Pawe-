@@ -1,6 +1,8 @@
 package pl.jacek.tlumacz
 
 import android.content.Context
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -36,6 +38,44 @@ object Models {
     }
 
     fun isReady(ctx: Context, size: String) = vad(ctx).exists() && whisper(ctx, size) != null
+
+    // ---------- Głosy Piper (polskie) ----------
+    val VOICES = mapOf(
+        "gosia" to "vits-piper-pl_PL-gosia-medium",
+        "darkman" to "vits-piper-pl_PL-darkman-medium",
+    )
+    private const val TTS_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models"
+
+    fun piperDir(ctx: Context, voice: String) = File(dir(ctx), "piper-$voice")
+
+    fun piperReady(ctx: Context, voice: String): Boolean {
+        val d = piperDir(ctx, voice)
+        return File(d, "tokens.txt").exists() && (d.listFiles()?.any { it.name.endsWith(".onnx") } == true)
+    }
+
+    /** Pobiera paczkę głosu (~60 MB) i wypakowuje z niej tylko model .onnx i tokens.txt. */
+    fun downloadVoice(ctx: Context, voice: String, progress: (String) -> Unit) {
+        val name = VOICES[voice] ?: error("Nieznany głos: $voice")
+        val tmp = File(dir(ctx), "$name.tar.bz2")
+        if (!tmp.exists()) {
+            fetch("$TTS_URL/$name.tar.bz2", tmp) { done, total ->
+                val of = if (total > 0) " / ${total / 1_048_576} MB" else " MB"
+                progress("Pobieram głos $voice — ${done / 1_048_576}$of")
+            }
+        }
+        progress("Rozpakowuję głos $voice…")
+        val dst = piperDir(ctx, voice).apply { mkdirs() }
+        TarArchiveInputStream(BZip2CompressorInputStream(tmp.inputStream().buffered(1 shl 16))).use { tar ->
+            while (true) {
+                val e = tar.nextEntry ?: break
+                val fname = e.name.substringAfterLast('/')
+                val wanted = !e.isDirectory && (fname.endsWith(".onnx") || fname == "tokens.txt")
+                if (wanted) File(dst, fname).outputStream().use { tar.copyTo(it) }
+            }
+        }
+        tmp.delete()
+        if (!piperReady(ctx, voice)) error("Paczka głosu $voice nie zawiera modelu")
+    }
 
     /** Pobiera brakujące pliki. progress(opis) wywoływane co ~1 MB. */
     fun download(ctx: Context, size: String, progress: (String) -> Unit) {

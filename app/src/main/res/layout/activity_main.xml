@@ -71,6 +71,17 @@
         android:layout_height="48dp" />
 
     <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Głos (wbudowane działają offline, tylko po polsku)" />
+
+    <Spinner
+        android:id="@+id/voice"
+        android:layout_width="match_parent"
+        android:layout_height="48dp" />
+
+    <TextView
         android:id="@+id/rateLabel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

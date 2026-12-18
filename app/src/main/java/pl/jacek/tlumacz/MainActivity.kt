@@ -42,6 +42,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var srcSpinner: Spinner
     private lateinit var tgtSpinner: Spinner
     private lateinit var modelSpinner: Spinner
+    private lateinit var voiceSpinner: Spinner
+    private val voiceKeys = listOf("gosia", "darkman", "system")
+    private val voiceNames = listOf(
+        "Gosia — wbudowany, offline (kobieta)",
+        "Darkman — wbudowany, offline (mężczyzna)",
+        "Systemowy syntezator mowy",
+    )
     private val modelNames = listOf(
         "tiny — ~100 MB, najszybszy", "base — ~160 MB, zalecany", "small — ~360 MB, najdokładniejszy"
     )
@@ -79,6 +86,8 @@ class MainActivity : AppCompatActivity() {
         tgtSpinner = findViewById(R.id.tgtLang)
         modelSpinner = findViewById(R.id.model)
         modelSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modelNames)
+        voiceSpinner = findViewById(R.id.voice)
+        voiceSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, voiceNames)
         rate = findViewById(R.id.rate)
         rateLabel = findViewById(R.id.rateLabel)
         adaptive = findViewById(R.id.adaptive)
@@ -171,6 +180,7 @@ class MainActivity : AppCompatActivity() {
         adaptiveRate = adaptive.isChecked,
         showOriginal = showOriginal.isChecked,
         model = Models.SIZES[modelSpinner.selectedItemPosition],
+        voice = voiceKeys[voiceSpinner.selectedItemPosition],
     )
 
     private fun applySettings(s: Settings) {
@@ -182,6 +192,7 @@ class MainActivity : AppCompatActivity() {
         adaptive.isChecked = s.adaptiveRate
         showOriginal.isChecked = s.showOriginal
         modelSpinner.setSelection(Models.SIZES.indexOf(s.model).coerceAtLeast(0))
+        voiceSpinner.setSelection(voiceKeys.indexOf(s.voice).coerceAtLeast(0))
     }
 
     private fun setControlsEnabled(enabled: Boolean) {
@@ -191,5 +202,6 @@ class MainActivity : AppCompatActivity() {
         rate.isEnabled = enabled
         adaptive.isEnabled = enabled
         modelSpinner.isEnabled = enabled
+        voiceSpinner.isEnabled = enabled
     }
 }

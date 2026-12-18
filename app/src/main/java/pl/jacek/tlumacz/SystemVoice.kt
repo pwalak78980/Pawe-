@@ -9,21 +9,30 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
+/** Wspólny interfejs głosu: systemowy TTS albo wbudowany Piper. */
+interface Voice {
+    val isSpeaking: Boolean
+    /** Zwraca opis błędu albo null, gdy gotowe. */
+    suspend fun init(): String?
+    fun speak(text: String)
+    fun shutdown()
+}
+
 /**
  * Szybki TTS na systemowym silniku (np. Google TTS, polski głos offline).
  * - baseRate: prędkość bazowa (1.0 = normalnie)
  * - adaptive: im większa kolejka, tym szybciej czyta; przy dużym zatorze
  *   porzuca stare zdania, żeby tłumaczenie nie odjeżdżało od obrazu.
  */
-class Speaker(ctx: Context, private val locale: Locale, private val baseRate: Float, private val adaptive: Boolean) {
+class SystemVoice(ctx: Context, private val locale: Locale, private val baseRate: Float, private val adaptive: Boolean) : Voice {
     private val ready = CompletableDeferred<Boolean>()
     private val tts = TextToSpeech(ctx.applicationContext) { ready.complete(it == TextToSpeech.SUCCESS) }
     private val pending = AtomicInteger(0)
     private val ids = AtomicLong(0)
 
-    val isSpeaking: Boolean get() = pending.get() > 0
+    override val isSpeaking: Boolean get() = pending.get() > 0
 
-    suspend fun init(): String? {
+    override suspend fun init(): String? {
         if (!ready.await()) return "Nie udało się uruchomić silnika TTS"
         val res = tts.setLanguage(locale)
         if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED)
@@ -50,7 +59,7 @@ class Speaker(ctx: Context, private val locale: Locale, private val baseRate: Fl
         pending.updateAndGet { if (it > 0) it - 1 else 0 }
     }
 
-    fun speak(text: String) {
+    override fun speak(text: String) {
         val backlog = pending.get()
         val rate = if (adaptive) (baseRate * (1f + 0.25f * backlog)).coerceAtMost(MAX_RATE) else baseRate
         tts.setSpeechRate(rate)
@@ -62,7 +71,7 @@ class Speaker(ctx: Context, private val locale: Locale, private val baseRate: Fl
         tts.speak(text, mode, null, "u${ids.incrementAndGet()}")
     }
 
-    fun shutdown() {
+    override fun shutdown() {
         tts.stop()
         tts.shutdown()
     }

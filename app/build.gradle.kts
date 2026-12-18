@@ -54,4 +54,8 @@ dependencies {
     // Tłumaczenie i wykrywanie języka na urządzeniu
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.google.mlkit:language-id:17.0.6")
+
+    // Wbudowany głos offline: Piper (sherpa-onnx) + fonetyzacja espeak-ng
+    implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
+    implementation("org.apache.commons:commons-compress:1.27.1") // rozpakowanie .tar.bz2 z głosem
 }

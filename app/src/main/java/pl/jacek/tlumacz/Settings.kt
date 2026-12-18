@@ -19,6 +19,8 @@ data class Settings(
     val showOriginal: Boolean = true,
     /** Rozmiar Whispera: tiny / base / small. */
     val model: String = "base",
+    /** "gosia", "darkman" (Piper, wbudowane, tylko polski) albo "system". */
+    val voice: String = "gosia",
 ) {
     fun toIntent(i: Intent): Intent = i
         .putExtra("source", source.name)
@@ -28,6 +30,7 @@ data class Settings(
         .putExtra("adaptive", adaptiveRate)
         .putExtra("orig", showOriginal)
         .putExtra("model", model)
+        .putExtra("voice", voice)
 
     fun save(ctx: Context) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -38,6 +41,7 @@ data class Settings(
             .putBoolean("adaptive", adaptiveRate)
             .putBoolean("orig", showOriginal)
             .putString("model", model)
+            .putString("voice", voice)
             .apply()
     }
 
@@ -52,6 +56,7 @@ data class Settings(
             adaptiveRate = i.getBooleanExtra("adaptive", true),
             showOriginal = i.getBooleanExtra("orig", true),
             model = i.getStringExtra("model") ?: "base",
+            voice = i.getStringExtra("voice") ?: "gosia",
         )
 
         fun load(ctx: Context): Settings {
@@ -64,6 +69,7 @@ data class Settings(
                 adaptiveRate = p.getBoolean("adaptive", true),
                 showOriginal = p.getBoolean("orig", true),
                 model = p.getString("model", "base")!!,
+                voice = p.getString("voice", "gosia")!!,
             )
         }
     }

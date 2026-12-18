@@ -41,7 +41,7 @@ class TranslatorService : Service() {
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + errors)
     private var projection: MediaProjection? = null
-    @Volatile private var speaker: Speaker? = null
+    @Volatile private var speaker: Voice? = null
     @Volatile private var capturing = false
     @Volatile private var stopping = false
 
@@ -92,13 +92,22 @@ class TranslatorService : Service() {
             Models.download(this, s.model) { status(it) }
             if (stopping) return
         }
+        // Piper ma tylko polskie głosy – dla innych języków docelowych używamy systemowego TTS
+        val usePiper = s.voice in Models.VOICES && s.targetLang == "pl"
+        if (usePiper && !Models.piperReady(this, s.voice)) {
+            Models.downloadVoice(this, s.voice) { status(it) }
+            if (stopping) return
+        }
         status("Ładuję modele…")
         val whisper = Models.whisper(this, s.model) ?: error("Brak modelu Whisper")
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
         val segmenter = SpeechSegmenter(Models.vad(this).absolutePath)
         val asr = Asr(whisper, s.srcLang, threads)
         val tr = TextTranslator(s.targetLang)
-        val sp = Speaker(this, Locale.forLanguageTag(s.targetLang), s.ttsRate, s.adaptiveRate)
+        val sp: Voice = if (usePiper)
+            PiperVoice(this, Models.piperDir(this, s.voice), s.ttsRate, s.adaptiveRate)
+        else
+            SystemVoice(this, Locale.forLanguageTag(s.targetLang), s.ttsRate, s.adaptiveRate)
         speaker = sp
         try {
             if (s.srcLang != "auto") {
