@@ -73,7 +73,9 @@ class PiperVoice(
                 ),
             )
             val sr = tts.sampleRate()
+            // Rozmiar bufora musi być wielokrotnością ramki (float mono = 4 bajty)
             val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+            val bufBytes = (maxOf(minBuf, sr) + 3) / 4 * 4 // ≥ ~250 ms
             track = AudioTrack.Builder()
                 // USAGE_ASSISTANT: nasz głos nie wraca do przechwytywania dźwięku
                 .setAudioAttributes(
@@ -89,7 +91,7 @@ class PiperVoice(
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build()
                 )
-                .setBufferSizeInBytes(maxOf(minBuf, sr * 4 / 4)) // ~250 ms
+                .setBufferSizeInBytes(bufBytes)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
             track.play()
